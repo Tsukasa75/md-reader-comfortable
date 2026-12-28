@@ -1,4 +1,4 @@
-// MD Reader Confortable — content script
+// MD Reader Comfortable — content script
 //
 // Chrome が file:///…/*.md をプレーンテキストとして描画した <pre> を乗っ取り、
 // 「目次 | 本文」の 2 カラムに描き直す。

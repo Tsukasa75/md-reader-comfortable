@@ -1,4 +1,4 @@
-# MD Reader Confortable
+# MD Reader Comfortable
 
 ローカルの Markdown を読むための Chrome 拡張機能。`.md` ファイルを開くと **目次 | 本文** で表示する。
 Notion の「左右の余白を縮小する」と同じように、**本文の左右の余白を縮めて横幅いっぱいに広げられる**。

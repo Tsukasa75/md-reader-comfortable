@@ -1,4 +1,4 @@
-# md-reader-confortable — 作業規約
+# md-reader-comfortable — 作業規約
 
 ローカルの Markdown を「目次 | 本文」で読む Chrome 拡張機能（MV3、ビルド無し）。
 Paper MD Viewer から、図表を左のパネルへ出す分割機能を除いて切り出し、左右の余白の縮小を加えたもの

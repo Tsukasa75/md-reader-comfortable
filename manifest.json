@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "MD Reader Confortable",
+  "name": "MD Reader Comfortable",
   "version": "1.0.0",
   "description": "ローカルの Markdown を「目次 / 本文」で読むビューア。左右の余白を縮小して本文を横幅いっぱいに広げられる",
   "background": {
