@@ -214,9 +214,10 @@ body.mrc-resizing {
   overflow-x: auto;
   cursor: zoom-in;
 }
+/* 表の文字は本文と同じ大きさにする（本文右上の px 表示と一致し、拡大縮小にも一緒に追従する） */
 .mrc-fig-content table {
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 1em;
+  line-height: 1.6;
 }
 
 .mrc-fig-note {
