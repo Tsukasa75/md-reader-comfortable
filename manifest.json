@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "MD Reader Confortable",
+  "version": "1.0.0",
+  "description": "ローカルの Markdown を「目次 / 本文」で読むビューア。左右の余白を縮小して本文を横幅いっぱいに広げられる",
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "host_permissions": [
+    "file:///*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "file:///*.md",
+        "file:///*.markdown"
+      ],
+      "js": [
+        "vendor/marked.umd.js",
+        "vendor/katex/katex.min.js",
+        "vendor/mermaid.min.js",
+        "src/content.js"
+      ],
+      "css": [
+        "src/viewer.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "vendor/katex/katex.min.css",
+        "vendor/katex/fonts/*"
+      ],
+      "matches": [
+        "file:///*"
+      ]
+    }
+  ]
+}

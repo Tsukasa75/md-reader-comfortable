@@ -1,0 +1,692 @@
+/* MD Reader Confortable — 目次 | 本文 の 2 カラムレイアウト */
+
+html.mrc {
+  --mrc-bg: #ffffff;
+  --mrc-bg-pane: #f6f7f9;
+  --mrc-fg: #1f2328;
+  --mrc-fg-muted: #656d76;
+  --mrc-border: #d8dde3;
+  --mrc-accent: #0969da;
+  --mrc-accent-bg: #ddf4ff;
+  --mrc-chip-bg: #eef2f6;
+  --mrc-code-bg: #f0f2f5;
+  --mrc-quote: #57606a;
+  --mrc-toc-w: 240px;
+  --mrc-gutter-w: 6px;
+  --mrc-body-zoom: 1; /* 本文の倍率（.mrc-article に zoom で適用） */
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.mrc {
+    --mrc-bg: #0d1117;
+    --mrc-bg-pane: #161b22;
+    --mrc-fg: #e6edf3;
+    --mrc-fg-muted: #8b949e;
+    --mrc-border: #30363d;
+    --mrc-accent: #58a6ff;
+    --mrc-accent-bg: #172a45;
+    --mrc-chip-bg: #21262d;
+    --mrc-code-bg: #1c2128;
+    --mrc-quote: #8b949e;
+  }
+}
+
+html.mrc,
+body.mrc {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mrc-bg);
+  color: var(--mrc-fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+body.mrc-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ---- グリッド ---------------------------------------------------- */
+
+.mrc-root {
+  --toc-col: var(--mrc-toc-w);
+  --toc-gutter: var(--mrc-gutter-w);
+  display: grid;
+  grid-template-columns: var(--toc-col) var(--toc-gutter) minmax(0, 1fr);
+  height: 100vh;
+}
+
+/* 列は明示的に指定する。自動配置だと、目次を display: none にしたとき
+   本文が幅 0 の列へ詰められてしまう */
+.mrc-toc { grid-column: 1; }
+.mrc-gutter[data-target="toc"] { grid-column: 2; }
+.mrc-body { grid-column: 3; }
+
+.mrc-root.mrc-toc-off {
+  --toc-col: 0px;
+  --toc-gutter: 0px;
+}
+.mrc-root.mrc-toc-off .mrc-toc,
+.mrc-root.mrc-toc-off .mrc-gutter[data-target="toc"] {
+  display: none;
+}
+
+/* 各カラムは独立したスクロール領域 */
+.mrc-pane {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mrc-pane-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mrc-fg-muted);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--mrc-border);
+}
+
+.mrc-pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.mrc-toc {
+  background: var(--mrc-bg-pane);
+}
+
+.mrc-gutter {
+  background: var(--mrc-border);
+  cursor: col-resize;
+  transition: background 0.15s;
+}
+.mrc-gutter:hover {
+  background: var(--mrc-accent);
+}
+
+/* ---- 目次 -------------------------------------------------------- */
+
+.mrc-toc-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 24px;
+}
+.mrc-toc-list li {
+  margin: 0;
+}
+.mrc-toc-list a {
+  display: block;
+  padding: 4px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mrc-fg-muted);
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrc-toc-list a:hover {
+  color: var(--mrc-fg);
+  background: var(--mrc-chip-bg);
+}
+.mrc-toc-list a.is-active {
+  color: var(--mrc-accent);
+  border-left-color: var(--mrc-accent);
+  background: var(--mrc-accent-bg);
+}
+.mrc-toc-l1 a {
+  font-weight: 600;
+  color: var(--mrc-fg);
+  white-space: normal;
+}
+.mrc-toc-l2 a { padding-left: 14px; }
+.mrc-toc-l3 a { padding-left: 28px; }
+.mrc-toc-l4 a { padding-left: 42px; font-size: 12px; }
+
+.mrc-empty {
+  padding: 16px 14px;
+  font-size: 13px;
+  color: var(--mrc-fg-muted);
+}
+
+/* ---- 図表（本文中の番号付きの枠） ------------------------------ */
+
+.mrc-fig {
+  box-sizing: border-box;
+  margin: 0.4em 0 1.2em;
+  padding: 8px 10px 10px;
+  background: var(--mrc-bg);
+  border: 1px solid var(--mrc-border);
+  border-radius: 8px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.mrc-fig.is-flash {
+  border-color: var(--mrc-accent);
+  box-shadow: 0 0 0 2px var(--mrc-accent-bg);
+}
+
+.mrc-fig-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mrc-fig-label {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mrc-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.mrc-fig-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--mrc-fg-muted);
+}
+
+.mrc-fig-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  cursor: zoom-in;
+}
+
+.mrc-table-scroll {
+  overflow-x: auto;
+  cursor: zoom-in;
+}
+.mrc-fig-content table {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mrc-fig-note {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mrc-quote);
+}
+.mrc-fig-note > blockquote,
+.mrc-fig-note > p {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mrc-fig-note p {
+  margin: 0 0 4px;
+}
+
+/* ---- 本文 -------------------------------------------------------- */
+
+.mrc-body {
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  display: block;
+}
+
+.mrc-article {
+  zoom: var(--mrc-body-zoom); /* スクロール領域は .mrc-body なので、その内側に掛ける */
+  max-width: 78ch;
+  margin: 0 auto;
+  padding: 32px 40px 50vh;
+}
+
+/* 左右の余白を縮小する（Notion の同名の設定と同じ）: 行の長さの上限を外し、
+   本文を横幅いっぱいに広げる。右上の拡大縮小・メニューと重ならない程度の余白だけ残す */
+.mrc-root.mrc-wide .mrc-article {
+  max-width: none;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.mrc-article h1 { font-size: 1.6em; line-height: 1.35; margin: 0 0 0.8em; }
+.mrc-article h2 { font-size: 1.3em; margin: 2em 0 0.6em; padding-bottom: 0.2em; border-bottom: 1px solid var(--mrc-border); }
+.mrc-article h3 { font-size: 1.12em; margin: 1.6em 0 0.5em; }
+.mrc-article h4 { font-size: 1em; margin: 1.4em 0 0.4em; }
+.mrc-article h1, .mrc-article h2, .mrc-article h3, .mrc-article h4 {
+  scroll-margin-top: 16px;
+}
+
+.mrc-article p { margin: 0 0 1em; }
+.mrc-article ul, .mrc-article ol { padding-left: 1.6em; margin: 0 0 1em; }
+.mrc-article li { margin: 0.15em 0; }
+.mrc-article li > ul, .mrc-article li > ol { margin-bottom: 0; }
+
+.mrc-article a { color: var(--mrc-accent); }
+
+.mrc-article blockquote {
+  margin: 0 0 1em;
+  padding: 0.2em 1em;
+  border-left: 4px solid var(--mrc-border);
+  color: var(--mrc-quote);
+}
+.mrc-article blockquote p { margin: 0.3em 0; }
+
+.mrc-article code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--mrc-code-bg);
+}
+.mrc-article pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--mrc-code-bg);
+  line-height: 1.5;
+}
+.mrc-article pre code { padding: 0; background: none; }
+
+.mrc-article table {
+  border-collapse: collapse;
+  margin: 0 0 1em;
+}
+.mrc-article th, .mrc-article td,
+.mrc-fig-content th, .mrc-fig-content td {
+  padding: 4px 10px;
+  border: 1px solid var(--mrc-border);
+  text-align: left;
+  vertical-align: top;
+}
+.mrc-article th, .mrc-fig-content th {
+  background: var(--mrc-bg-pane);
+  font-weight: 600;
+}
+
+.mrc-article hr {
+  border: 0;
+  border-top: 1px solid var(--mrc-border);
+  margin: 2em 0;
+}
+
+/* 数式 */
+.mrc-math {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.mrc-math-display,
+.mrc-math-solo {
+  display: block;
+  padding: 0.3em 0;
+}
+.mrc-math-solo .katex-display {
+  margin: 0;
+  text-align: left;
+}
+.mrc-math-solo .katex-display > .katex {
+  text-align: left;
+}
+.mrc-math-block {
+  margin: 0 0 1em;
+}
+.mrc-math-error {
+  color: #c0392b;
+}
+
+/* 本文中の図表参照 */
+.mrc-ref {
+  color: var(--mrc-accent);
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+  cursor: pointer;
+}
+.mrc-ref:hover {
+  background: var(--mrc-accent-bg);
+}
+
+/* ---- 拡大縮小 ---------------------------------------------------- */
+
+.mrc-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--mrc-border);
+  border-radius: 6px;
+  background: var(--mrc-bg);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.mrc-zoom:hover {
+  opacity: 1;
+}
+.mrc-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mrc-fg-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.mrc-zoom button:hover {
+  color: var(--mrc-accent);
+  background: var(--mrc-accent-bg);
+}
+.mrc-zoom svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.mrc-zoom-value {
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 本文: スクロール領域の右上に貼り付く（高さ 0 なので本文の位置は動かない） */
+.mrc-zoom-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding: 8px 12px 0;
+  pointer-events: none;
+}
+.mrc-zoom-bar .mrc-zoom,
+.mrc-zoom-bar .mrc-menu-wrap {
+  pointer-events: auto;
+}
+.mrc-zoom-bar {
+  gap: 6px;
+  align-items: flex-start;
+}
+
+/* ---- メニュー（本文右上の ⋯） ----------------------------------- */
+
+.mrc-menu-wrap {
+  position: relative;
+}
+.mrc-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--mrc-border);
+  border-radius: 6px;
+  background: var(--mrc-bg);
+  color: var(--mrc-fg-muted);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.mrc-menu-btn:hover,
+.mrc-menu-btn[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--mrc-accent);
+}
+.mrc-menu-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.mrc-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 140px;
+  white-space: nowrap;
+  padding: 4px;
+  border: 1px solid var(--mrc-border);
+  border-radius: 8px;
+  background: var(--mrc-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.mrc-menu[hidden] {
+  display: none;
+}
+.mrc-menu button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mrc-fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.mrc-menu button:hover {
+  background: var(--mrc-accent-bg);
+  color: var(--mrc-accent);
+}
+/* チェック付きの項目（左右の余白を縮小する）。他の項目も同じ幅だけ字下げしてそろえる */
+.mrc-menu-check {
+  display: inline-block;
+  width: 1.2em;
+}
+.mrc-menu button[aria-checked="true"] .mrc-menu-check::before {
+  content: "✓";
+  color: var(--mrc-accent);
+}
+
+/* ---- 編集モード -------------------------------------------------- */
+
+/* 入力欄は本文カラムいっぱいに広げ、スクロールは入力欄自身に任せる */
+.mrc-editing .mrc-body {
+  overflow: hidden;
+}
+.mrc-editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mrc-editor[hidden] {
+  display: none;
+}
+.mrc-editor-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 200px 0 12px; /* 右側は拡大縮小とメニュー（.mrc-zoom-bar）の場所 */
+  border-bottom: 1px solid var(--mrc-border);
+  background: var(--mrc-bg-pane);
+  font-size: 13px;
+}
+.mrc-editor-bar button {
+  padding: 3px 12px;
+  border: 1px solid var(--mrc-border);
+  border-radius: 6px;
+  background: var(--mrc-bg);
+  color: var(--mrc-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.mrc-editor-bar button:hover {
+  border-color: var(--mrc-accent);
+  color: var(--mrc-accent);
+}
+.mrc-editor-bar .mrc-editor-save {
+  border-color: var(--mrc-accent);
+  background: var(--mrc-accent);
+  color: #fff;
+}
+.mrc-editor-bar .mrc-editor-save:hover {
+  color: #fff;
+  opacity: 0.85;
+}
+.mrc-editor-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mrc-fg-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mrc-editor-status[data-tone="ok"] { color: #1a7f37; }
+.mrc-editor-status[data-tone="warn"] { color: #9a6700; }
+.mrc-editor-status[data-tone="error"] { color: #cf222e; }
+.mrc-editor-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 16px 24px 40vh;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--mrc-bg);
+  color: var(--mrc-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Hiragino Kaku Gothic ProN", monospace;
+  font-size: calc(14px * var(--mrc-body-zoom)); /* 本文の拡大縮小に合わせる */
+  line-height: 1.7;
+  tab-size: 2;
+}
+
+/* ---- ツールバー -------------------------------------------------- */
+
+.mrc-toolbar {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--mrc-border);
+  border-radius: 8px;
+  background: var(--mrc-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.mrc-toolbar:hover {
+  opacity: 1;
+}
+.mrc-toolbar button {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mrc-fg-muted);
+  cursor: pointer;
+}
+.mrc-toolbar button.is-on {
+  color: var(--mrc-accent);
+  background: var(--mrc-accent-bg);
+}
+.mrc-toolbar-status {
+  display: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 0 3px;
+  border-radius: 50%;
+  background: #2da44e;
+}
+.mrc-toolbar-status.is-on {
+  display: inline-block;
+}
+
+/* ---- ライトボックス ---------------------------------------------- */
+
+.mrc-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.8);
+  cursor: zoom-out;
+}
+.mrc-lightbox[hidden] {
+  display: none;
+}
+.mrc-lightbox-inner {
+  max-width: 96vw;
+  max-height: 96vh;
+  overflow: auto;
+  background: var(--mrc-bg);
+  border-radius: 6px;
+}
+.mrc-lightbox img {
+  display: block;
+  max-width: 96vw;
+  max-height: 96vh;
+  background: #fff;
+}
+.mrc-lightbox.is-table .mrc-lightbox-inner {
+  padding: 20px 24px;
+  cursor: default;
+}
+.mrc-lightbox table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.mrc-lightbox th,
+.mrc-lightbox td {
+  padding: 5px 12px;
+  border: 1px solid var(--mrc-border);
+  text-align: left;
+  vertical-align: top;
+}
+.mrc-lightbox th {
+  background: var(--mrc-bg-pane);
+  font-weight: 600;
+}
+
+/* Mermaid の図（```mermaid） */
+.mrc-mermaid {
+  margin: 1em 0;
+  overflow-x: auto;
+  text-align: center;
+}
+.mrc-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.mrc-mermaid-error {
+  color: #b00020;
+  font-size: 0.9em;
+  text-align: left;
+}
