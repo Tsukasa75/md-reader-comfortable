@@ -678,16 +678,110 @@ body.mrc-resizing {
 
 /* Mermaid の図（```mermaid） */
 .mrc-mermaid {
+  position: relative;
   margin: 1em 0;
   overflow-x: auto;
   text-align: center;
 }
-.mrc-mermaid svg {
+.mrc-mermaid-view {
+  padding-bottom: 32px; /* 右下のボタンが図に重ならないための場所 */
+  overflow-x: auto;
+}
+.mrc-mermaid-view svg {
   max-width: 100%;
   height: auto;
+}
+.mrc-mermaid-open {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--mrc-border);
+  border-radius: 6px;
+  background: var(--mrc-bg);
+  color: var(--mrc-fg-muted);
+  cursor: pointer;
+}
+.mrc-mermaid-open:hover {
+  color: var(--mrc-accent);
+  background: var(--mrc-accent-bg);
+}
+.mrc-mermaid-open svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .mrc-mermaid-error {
   color: #b00020;
   font-size: 0.9em;
   text-align: left;
+}
+
+/* Mermaid の図の全画面表示。図の配色は明るい背景向けなので、ダークモードでも白地に出す */
+.mrc-diagram {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: #fff;
+}
+.mrc-diagram[hidden] {
+  display: none;
+}
+.mrc-diagram-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.mrc-diagram-stage:active {
+  cursor: grabbing;
+}
+.mrc-diagram-stage > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.mrc-diagram-bar {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--mrc-border);
+  border-radius: 8px;
+  background: var(--mrc-bg);
+}
+.mrc-diagram-bar button {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mrc-fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mrc-diagram-bar button:hover {
+  color: var(--mrc-accent);
+  background: var(--mrc-accent-bg);
+}
+.mrc-diagram-value {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
 }
