@@ -186,6 +186,9 @@
     }
   }
 
+  const DIAGRAM_OPEN_HTML =
+    '<button type="button" class="mrc-mermaid-open" title="全画面で表示" aria-label="図を全画面で表示"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg></button>';
+
   // ```mermaid のコードブロックを図に描き直す。描画は非同期なので、終わったものから差し替える。
   // 書き間違いがあれば、エラーと元のコードをその場に出す（他の図や本文の描画は止めない）
   let mermaidReady = false;
@@ -208,7 +211,7 @@
       mermaid
         .render(id, src)
         .then(({ svg }) => {
-          box.innerHTML = svg;
+          box.innerHTML = `<div class="mrc-mermaid-view">${svg}</div>${DIAGRAM_OPEN_HTML}`;
         })
         .catch((e) => {
           document.getElementById(id)?.remove();
@@ -263,6 +266,15 @@
         <span class="mrc-toolbar-status" title="ファイルの更新を監視中"></span>
       </div>
       <div class="mrc-lightbox" hidden><div class="mrc-lightbox-inner"></div></div>
+      <div class="mrc-diagram" role="dialog" aria-modal="true" aria-label="図の全画面表示" hidden>
+        <div class="mrc-diagram-stage"></div>
+        <div class="mrc-diagram-bar">
+          <button type="button" data-diagram="out" title="縮小（- キー）" aria-label="縮小">−</button>
+          <button type="button" data-diagram="fit" class="mrc-diagram-value" title="画面に合わせる（0 キー）"></button>
+          <button type="button" data-diagram="in" title="拡大（+ キー）" aria-label="拡大">+</button>
+          <button type="button" data-diagram="close" title="閉じる（Esc）">閉じる</button>
+        </div>
+      </div>
     `;
 
     state.el = {
@@ -274,6 +286,7 @@
       toolbar: document.querySelector('.mrc-toolbar'),
       status: document.querySelector('.mrc-toolbar-status'),
       lightbox: document.querySelector('.mrc-lightbox'),
+      diagram: document.querySelector('.mrc-diagram'),
       zooms: Array.from(document.querySelectorAll('.mrc-zoom')),
       menuBtn: document.querySelector('.mrc-menu-btn'),
       menu: document.querySelector('.mrc-menu'),
@@ -287,6 +300,7 @@
     setupToolbar();
     setupZoom();
     setupLightbox();
+    setupDiagram();
     setupFigureEvents();
     setupMenu();
     setupEditor();
@@ -389,6 +403,10 @@
         saveEdit();
         return;
       }
+      if (diagram) {
+        onDiagramKey(e);
+        return;
+      }
       if (e.key === 'Escape') closeMenu();
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target;
@@ -429,6 +447,161 @@
 
   function closeLightbox() {
     state.el.lightbox.hidden = true;
+  }
+
+  // ---------------------------------------------------------------- diagram
+
+  // Mermaid の図の全画面表示。transform ではなく SVG の幅・高さを変えるので、拡大してもぼやけない。
+  // 開いている間だけ diagram に { svg, w, h, scale, x, y, fitted, opener } を持つ（x, y は図の左上の位置）
+  const DIAGRAM_MAX = 8;
+  const DIAGRAM_STEP = 1.25;
+  const DIAGRAM_PAD = 32;
+  let diagram = null;
+
+  function setupDiagram() {
+    const el = state.el.diagram;
+    const stage = el.querySelector('.mrc-diagram-stage');
+    state.el.article.addEventListener('click', (e) => {
+      const b = e.target.closest('.mrc-mermaid-open');
+      if (b) openDiagram(b);
+    });
+    el.querySelector('.mrc-diagram-bar').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-diagram]');
+      if (!b || !diagram) return;
+      if (b.dataset.diagram === 'in') zoomDiagram(DIAGRAM_STEP);
+      else if (b.dataset.diagram === 'out') zoomDiagram(1 / DIAGRAM_STEP);
+      else if (b.dataset.diagram === 'fit') fitDiagram();
+      else closeDiagram();
+    });
+    // 2 本指スクロール・ホイールで移動、ピンチ（ctrlKey 付きの wheel として届く）か ⌘ + ホイールで拡大縮小
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (!diagram) return;
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1;
+        if (e.ctrlKey || e.metaKey) {
+          const d = Math.max(-50, Math.min(50, e.deltaY * unit));
+          zoomDiagram(Math.exp(-d * 0.01), e.clientX, e.clientY);
+        } else {
+          moveDiagram(-e.deltaX * unit, -e.deltaY * unit);
+        }
+      },
+      { passive: false },
+    );
+    let last = null;
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      last = { x: e.clientX, y: e.clientY };
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!last || !diagram) return;
+      moveDiagram(e.clientX - last.x, e.clientY - last.y);
+      last = { x: e.clientX, y: e.clientY };
+    });
+    stage.addEventListener('lostpointercapture', () => {
+      last = null;
+    });
+    window.addEventListener('resize', () => {
+      if (diagram && diagram.fitted) fitDiagram();
+    });
+    // 全画面中の Esc はブラウザが受け取り keydown が届かないので、全画面が終わったことで閉じる
+    document.addEventListener('fullscreenchange', () => {
+      if (diagram && !document.fullscreenElement) closeDiagram();
+    });
+  }
+
+  function openDiagram(opener) {
+    const src = opener.closest('.mrc-mermaid').querySelector('.mrc-mermaid-view svg');
+    if (!src) return;
+    const el = state.el.diagram;
+    const svg = src.cloneNode(true);
+    const vb = src.viewBox.baseVal;
+    const rect = src.getBoundingClientRect();
+    const w = (vb && vb.width) || rect.width || 1;
+    const h = (vb && vb.height) || rect.height || 1;
+    if (!vb || !vb.width) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.style.maxWidth = 'none';
+    el.querySelector('.mrc-diagram-stage').replaceChildren(svg);
+    el.hidden = false;
+    diagram = { svg, w, h, scale: 1, x: 0, y: 0, fitted: true, opener };
+    fitDiagram();
+    el.querySelector('[data-diagram="close"]').focus({ preventScroll: true });
+    // 全画面にできない環境では、ウィンドウいっぱいの表示のまま使う
+    el.requestFullscreen?.().then(
+      () => {
+        if (!diagram) document.exitFullscreen().catch(() => {}); // 全画面になる前に閉じられた
+      },
+      () => {},
+    );
+  }
+
+  function closeDiagram() {
+    if (!diagram) return;
+    const { opener } = diagram;
+    diagram = null;
+    const el = state.el.diagram;
+    el.hidden = true;
+    el.querySelector('.mrc-diagram-stage').replaceChildren();
+    if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {});
+    if (opener.isConnected) opener.focus({ preventScroll: true });
+  }
+
+  function diagramFitScale() {
+    const { clientWidth, clientHeight } = state.el.diagram;
+    const fit = Math.min((clientWidth - DIAGRAM_PAD * 2) / diagram.w, (clientHeight - DIAGRAM_PAD * 2) / diagram.h);
+    return Math.max(0.01, Math.min(DIAGRAM_MAX, fit));
+  }
+
+  function fitDiagram() {
+    const { clientWidth, clientHeight } = state.el.diagram;
+    diagram.scale = diagramFitScale();
+    diagram.x = (clientWidth - diagram.w * diagram.scale) / 2;
+    diagram.y = (clientHeight - diagram.h * diagram.scale) / 2;
+    diagram.fitted = true;
+    drawDiagram();
+  }
+
+  // (cx, cy) の下にある点を動かさずに拡大縮小する。省略時は画面の中央
+  function zoomDiagram(factor, cx = state.el.diagram.clientWidth / 2, cy = state.el.diagram.clientHeight / 2) {
+    const min = Math.min(0.25, diagramFitScale());
+    const next = Math.max(min, Math.min(DIAGRAM_MAX, diagram.scale * factor));
+    const k = next / diagram.scale;
+    diagram.x = cx - (cx - diagram.x) * k;
+    diagram.y = cy - (cy - diagram.y) * k;
+    diagram.scale = next;
+    moveDiagram(0, 0);
+  }
+
+  // 図を見失わないよう、端から少なくとも 80px は画面に残す
+  function moveDiagram(dx, dy) {
+    const { clientWidth, clientHeight } = state.el.diagram;
+    const clamp = (pos, size, view) => {
+      const keep = Math.min(80, size);
+      return Math.max(keep - size, Math.min(view - keep, pos));
+    };
+    diagram.x = clamp(diagram.x + dx, diagram.w * diagram.scale, clientWidth);
+    diagram.y = clamp(diagram.y + dy, diagram.h * diagram.scale, clientHeight);
+    diagram.fitted = false;
+    drawDiagram();
+  }
+
+  function drawDiagram() {
+    const { svg, w, h, scale, x, y } = diagram;
+    svg.style.width = `${w * scale}px`;
+    svg.style.height = `${h * scale}px`;
+    svg.style.transform = `translate(${x}px, ${y}px)`;
+    state.el.diagram.querySelector('.mrc-diagram-value').textContent = `${Math.round(scale * 100)}%`;
+  }
+
+  function onDiagramKey(e) {
+    if (e.key === 'Escape') closeDiagram();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') zoomDiagram(DIAGRAM_STEP);
+    else if (e.key === '-') zoomDiagram(1 / DIAGRAM_STEP);
+    else if (e.key === '0') fitDiagram();
   }
 
   // ---------------------------------------------------------------- menu
