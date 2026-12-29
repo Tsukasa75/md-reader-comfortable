@@ -1,22 +1,34 @@
 # MD Reader Comfortable
 
-ローカルの Markdown を読むための Chrome 拡張機能。`.md` ファイルを開くと **目次 | 本文** で表示する。
-Notion の「左右の余白を縮小する」と同じように、**本文の左右の余白を縮めて横幅いっぱいに広げられる**。
-数式（KaTeX）、Mermaid の図、本文の拡大縮小、その場での編集・保存、ファイル更新の自動反映にも対応している。
+ローカルの Markdown を読みやすく表示する Chrome 拡張機能。`.md` ファイルを Chrome で開くと **目次 | 本文** で表示する。
 
-> 論文ノート向けに、図表を左のパネルへ出して本文と並べて読める
-> Paper MD Viewer もある（こちらはその機能を除いたもの）。
-> どちらも `.md` を開いたときに動くので、**使う方だけを有効にする**。
+- **左右の余白の縮小** — Notion の「左右の余白を縮小する」と同じように、本文を横幅いっぱいに広げられる
+- **数式と図** — KaTeX の数式と Mermaid の図を描画する。Mermaid の図は全画面で拡大できる
+- **目次** — いま読んでいる見出しを強調し、クリックで移動する
+- **図表** — 番号付きの枠で表示し、本文中の「図1」「表2」から移動できる
+- **編集と保存** — その場で Markdown を書き換えて保存できる
+- **自動更新** — ファイルが書き換わると描き直す
+- **ダークモード** — OS の設定に合わせる
+
+必要なライブラリはすべて同梱しており、CDN は使わない。
 
 ## インストール
 
 ビルドは不要。
 
-1. Chrome で `chrome://extensions` を開き、右上の「デベロッパーモード」をオンにする
-2. 「パッケージ化されていない拡張機能を読み込む」でこのディレクトリを選ぶ
-3. 読み込んだ拡張機能の「詳細」を開き、**「ファイルの URL へのアクセスを許可する」をオン**にする
+1. このリポジトリを手元に置く（ZIP でダウンロードして展開してもよい）
+
+   ```bash
+   git clone https://github.com/Tsukasa75/md-reader-comfortable.git
+   ```
+
+2. Chrome で `chrome://extensions` を開き、右上の「デベロッパーモード」をオンにする
+3. 「パッケージ化されていない拡張機能を読み込む」で `md-reader-comfortable` フォルダを選ぶ
+4. 読み込んだ拡張機能の「詳細」を開き、**「ファイルの URL へのアクセスを許可する」をオン**にする
    （これが無いと `file://` で開いた `.md` に反応しない）
-4. Finder から `.md` ファイルを Chrome にドラッグするか、`file:///path/to/note.md` を開く
+5. Finder から `.md` ファイルを Chrome にドラッグするか、`file:///path/to/note.md` を開く
+
+更新するときは `git pull` のあと、`chrome://extensions` でこの拡張機能の更新ボタンを押し、`.md` を開き直す。
 
 ## 使い方
 
@@ -64,3 +76,8 @@ src/background.js    file:// を UTF-8 で読み直す中継（更新監視に�
 vendor/              marked, KaTeX, Mermaid（同梱。CDN は使わない）
 implementation-reports/decisions.md   仕様に無かった点の設計判断
 ```
+
+## 同梱しているライブラリ
+
+[marked](https://github.com/markedjs/marked)、[KaTeX](https://github.com/KaTeX/KaTeX)、[Mermaid](https://github.com/mermaid-js/mermaid)。
+それぞれのライセンスは `vendor/` に置いてある。
