@@ -77,7 +77,11 @@ vendor/              marked, KaTeX, Mermaid（同梱。CDN は使わない）
 implementation-reports/decisions.md   仕様に無かった点の設計判断
 ```
 
-## 同梱しているライブラリ
+## ライセンス
+
+[MIT License](LICENSE)
+
+### 同梱しているライブラリ
 
 [marked](https://github.com/markedjs/marked)、[KaTeX](https://github.com/KaTeX/KaTeX)、[Mermaid](https://github.com/mermaid-js/mermaid)。
 それぞれのライセンスは `vendor/` に置いてある。
